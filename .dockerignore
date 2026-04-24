@@ -1,0 +1,5 @@
+node_modules
+npm-debug.log
+.git
+data/app.db-shm
+data/app.db-wal

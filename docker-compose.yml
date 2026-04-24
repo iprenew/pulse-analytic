@@ -1,0 +1,11 @@
+services:
+  web:
+    build: .
+    container_name: server-pulse
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
