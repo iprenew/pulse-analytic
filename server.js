@@ -589,6 +589,27 @@ app.put("/api/evaluations/session/:id", authRequired, (req, res) => {
   res.json({ ok: true });
 });
 
+app.delete("/api/evaluations/session/:id", authRequired, (req, res) => {
+  const sessionId = Number(req.params.id);
+  if (Number.isNaN(sessionId)) return res.status(400).json({ error: "Неверный id сессии" });
+
+  const target = db
+    .prepare("SELECT id, created_by as createdBy FROM evaluation_sessions WHERE id = ?")
+    .get(sessionId);
+  if (!target) return res.status(404).json({ error: "Сессия не найдена" });
+  if (req.user.role !== "admin" && target.createdBy !== req.user.id) {
+    return res.status(403).json({ error: "Можно удалять только свои циклы" });
+  }
+
+  const rowsCount = db
+    .prepare("SELECT COUNT(*) as count FROM evaluation_items WHERE session_id = ?")
+    .get(sessionId).count;
+
+  db.prepare("DELETE FROM evaluation_sessions WHERE id = ?").run(sessionId);
+  logAction(req.user.id, "EVALUATION_DELETED", `session_id=${sessionId},rows=${rowsCount}`, getClientIp(req));
+  res.json({ ok: true });
+});
+
 app.get("/api/evaluations/history", authRequired, (_req, res) => {
   const rows = db.prepare(`
     SELECT es.id, es.cycle_date, es.created_at, es.created_by as createdBy, u.username as author, COUNT(ei.id) as rowsCount

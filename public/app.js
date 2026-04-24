@@ -192,6 +192,15 @@ async function openSessionForEdit(sessionId) {
   renderApp();
 }
 
+async function deleteSession(sessionId) {
+  await api(`/api/evaluations/session/${sessionId}`, { method: "DELETE" });
+  if (state.editingSessionId === sessionId) {
+    state.editingSessionId = null;
+    state.cardFlow.index = 0;
+  }
+  await refreshAfterEvaluationSave();
+}
+
 async function loadRatingDetails(rating) {
   if (!state.analytics?.latestSessionId) return;
   state.ratingDetails = { rating, session: null, servers: [], loading: true, error: "" };
@@ -517,7 +526,7 @@ function renderHistory() {
                   const canEdit = state.me.role === "admin" || h.createdBy === state.me.id;
                   return `<tr>
                     <td>${h.id}</td><td>${esc(h.cycle_date)}</td><td>${esc(h.author)}</td><td>${h.rowsCount}</td><td>${esc(h.created_at)}</td>
-                    <td>${canEdit ? `<button class="small ghost" data-edit-session="${h.id}">Редактировать</button>` : "<span class='muted'>только автор/admin</span>"}</td>
+                    <td>${canEdit ? `<button class="small ghost" data-edit-session="${h.id}">Редактировать</button> <button class="small danger" data-delete-session="${h.id}">Удалить</button>` : "<span class='muted'>только автор/admin</span>"}</td>
                   </tr>`;
                 }).join("")
               : "<tr><td colspan='6' class='muted'>Пока пусто</td></tr>"
@@ -682,6 +691,22 @@ function bindPageHandlers() {
     document.querySelectorAll("[data-edit-session]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         await openSessionForEdit(Number(btn.getAttribute("data-edit-session")));
+      });
+    });
+
+    document.querySelectorAll("[data-delete-session]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.getAttribute("data-delete-session"));
+        if (!Number.isFinite(id)) return;
+        const ok = window.confirm(`Удалить цикл #${id}? Это действие нельзя отменить.`);
+        if (!ok) return;
+        try {
+          await deleteSession(id);
+          showToast(`Цикл #${id} удален`, "ok");
+          renderApp();
+        } catch (e) {
+          showToast(e.message, "error");
+        }
       });
     });
   }
